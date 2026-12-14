@@ -1,10 +1,11 @@
-import { directResult, parseSearchPage } from './search-results.js';
+import { DOCUMENT_TYPES, directResult, documentType, parseSearchPage, type DocumentType } from './search-results.js';
 import type { ServerConfig } from './types.js';
 import { logger } from './logger.js';
 import { existsSync } from 'fs';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 
 export interface SapNoteResult {
+  documentType?: DocumentType;
   id: string;
   title: string;
   summary: string;
@@ -46,6 +47,7 @@ export interface SapNoteCorrectionSummary {
 }
 
 export interface SapNoteDetail {
+  documentType?: DocumentType;
   id: string;
   title: string;
   summary: string;
@@ -725,7 +727,7 @@ export class SapNotesApiClient {
         const searchParams = JSON.stringify({
           q: 'mm22',  // Use actual search term that works
           tab: 'All',
-          f: { documenttype: ['SAP Note'] }
+          f: { documenttype: DOCUMENT_TYPES }
         });
         const searchPageUrl = `https://me.sap.com/knowledge/search/${encodeURIComponent(searchParams)}`;
         logger.debug(`🌐 Navigating to knowledge search to trigger CoveoToken: ${searchPageUrl.substring(0, 100)}...`);
@@ -950,9 +952,7 @@ export class SapNotesApiClient {
         {
           field: 'documenttype',
           type: 'specific',
-          currentValues: [
-            { value: 'SAP Note', state: 'selected' }
-          ],
+          currentValues: DOCUMENT_TYPES.map(value => ({ value, state: 'selected' })),
           numberOfValues: 10
         }
       ],
@@ -1588,7 +1588,8 @@ export class SapNotesApiClient {
                const detail: SapNoteDetail = {
                  id: header.Number?.value || noteId,
                  title: sapNote.Title?.value || `SAP Note ${noteId}`,
-                 summary: header.Type?.value || 'SAP Knowledge Base Article',
+                 documentType: documentType(header.Type?.value),
+                 summary: header.Type?.value || 'No summary available',
                  content: sapNote.LongText?.value || 'No content available',
                  language: header.Language?.value || 'EN',
                  releaseDate: header.ReleasedOn?.value || 'Unknown',
@@ -1650,7 +1651,8 @@ export class SapNotesApiClient {
                const detail: SapNoteDetail = {
                  id: header.Number?.value || noteId,
                  title: sapNote.Title?.value || `SAP Note ${noteId}`,
-                 summary: header.Type?.value || 'SAP Knowledge Base Article',
+                 documentType: documentType(header.Type?.value),
+                 summary: header.Type?.value || 'No summary available',
                  content: sapNote.LongText?.value || 'No content available',
                  language: header.Language?.value || 'EN',
                  releaseDate: header.ReleasedOn?.value || 'Unknown',

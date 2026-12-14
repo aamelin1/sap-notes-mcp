@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { DOCUMENT_TYPES } from '../search-results.js';
+
+const documentType = z.enum(DOCUMENT_TYPES).optional()
+  .describe('Document type reported by SAP, when available.');
 
 /**
  * ============================================
@@ -20,14 +24,14 @@ export const NoteSearchInputSchema = {
     .min(2, "Query must be at least 2 characters")
     .max(200, "Query must be less than 200 characters")
     .describe(
-      `Search query for SAP Notes. Use specific SAP terminology: error codes, transaction codes, component names, or concise issue descriptions (2-6 words).
+      `Search query for SAP Notes and KBAs. Use specific SAP terminology: error codes, transaction codes, component names, or concise issue descriptions (2-6 words).
 
 Examples:
 • "OData gateway error 415"
 • "MM02 material master dump"
 • "ABAP CX_SY_ZERODIVIDE"
 • "S/4HANA migration performance"
-• "2744792" — direct note ID lookup
+• "2744792" — search by document number
 • "Fiori launchpad not loading"
 
 Formula: [Error/Transaction] + [Module] + [Issue]
@@ -46,10 +50,11 @@ Avoid vague queries like "SAP problem" or "not working".`
  * Output schema — single search result
  */
 export const NoteSearchResultSchema = {
+  documentType,
   id: z
     .string()
     .min(1)
-    .describe('SAP Note ID. Pass to fetch() for full content.'),
+    .describe('SAP Note or KBA ID. Pass to fetch() for full content.'),
 
   title: z.string().describe('Note title summarizing the issue or topic.'),
 
@@ -87,7 +92,7 @@ export const NoteSearchOutputSchema = {
 
   results: z
     .array(z.object(NoteSearchResultSchema))
-    .describe('Matching notes ranked by relevance. Fetch the top 2-3, not all.'),
+    .describe('Matching SAP Notes and KBAs ranked by relevance. Fetch the top 2-3, not all.'),
 };
 
 // ─── FETCH ─────────────────────────────────────────────────────────────────
@@ -101,7 +106,7 @@ export const NoteGetInputSchema = {
     .min(1, "Note ID cannot be empty")
     .regex(/^[0-9A-Za-z]+$/, "Note ID must be alphanumeric")
     .describe(
-      `SAP Note ID (digits, e.g. "2744792"). Extract from user text if needed ("Note 2744792" → "2744792").`
+      `SAP Note or KBA ID (digits, e.g. "2744792"). Extract from user text if needed ("Note 2744792" → "2744792").`
     ),
 
   lang: z
@@ -121,7 +126,8 @@ export const NoteGetInputSchema = {
  * Output schema for the "sap_note_fetch" tool
  */
 export const NoteGetOutputSchema = {
-  id: z.string().describe('SAP Note ID.'),
+  documentType,
+  id: z.string().describe('SAP Note or KBA ID.'),
 
   title: z.string().describe('Full note title.'),
 
@@ -284,7 +290,7 @@ export const NoteGetOutputSchema = {
 
 // ─── TOOL DESCRIPTIONS ─────────────────────────────────────────────────────
 
-export const SAP_NOTE_SEARCH_DESCRIPTION = `Search the SAP Knowledge Base for SAP Notes — official articles documenting bugs, fixes, patches, corrections, security vulnerabilities, and known issues.
+export const SAP_NOTE_SEARCH_DESCRIPTION = `Search SAP Notes and SAP Knowledge Base Articles (KBAs) together. Results follow SAP's relevance ranking. For a known ID, use sap_note_fetch to read the exact document.
 
 USE WHEN the user mentions errors, bugs, fixes, patches, dumps, unexpected behavior, or references a specific SAP Note number.
 
@@ -299,13 +305,13 @@ QUERY TIPS — be specific:
   Good: "error 415 CAP action", "CX_SY_ZERODIVIDE ABAP", "S/4HANA migration performance"
   Bad: "SAP problem", "not working", "help"`;
 
-export const SAP_NOTE_GET_DESCRIPTION = `Fetch the complete content and metadata of a specific SAP Note by its ID. Returns the full note text (Symptom, Solution, Affected Releases), plus enriched metadata: validity ranges, support packages, references, prerequisites, side effects, correction instruction summaries, and attachments.
+export const SAP_NOTE_GET_DESCRIPTION = `Fetch the complete content and metadata of a SAP Note or Knowledge Base Article (KBA) by ID. Returns the full note text (Symptom, Solution, Affected Releases), plus enriched metadata: validity ranges, support packages, references, prerequisites, side effects, correction instruction summaries, and attachments.
 
 Set includeCorrections=true to also retrieve detailed correction instructions via an additional OData call — this lists every affected ABAP object (TADIR entries) and per-correction prerequisites. Adds a few seconds; use when the user asks about SNOTE corrections, patching, or which objects are changed.
 
 USE AFTER search() returns relevant note IDs. Fetch only the top 2-3 results, not all.
 
-PARAMETER: id — alphanumeric Note ID only (e.g. "2744792"). Strip any "Note" or "SAP Note" prefix.`;
+PARAMETER: id — numeric SAP Note or KBA ID only (e.g. "2744792"). Strip any "Note", "SAP Note" or "KBA" prefix.`;
 
 // ─── TYPE EXPORTS ──────────────────────────────────────────────────────────
 
