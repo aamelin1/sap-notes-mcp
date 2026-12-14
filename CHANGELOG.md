@@ -8,6 +8,15 @@ Versions up to 0.3.x were released by the upstream project,
 [marianfoo/sap-mcp-servers](https://github.com/marianfoo/sap-mcp-servers) (archived).
 This file starts where the fork does.
 
+## [0.5.4] — 2026-12-14
+
+### Fixed
+
+- Search SAP Notes and SAP Knowledge Base Articles (KBAs) together by default.
+  Both types appear in one list in SAP's relevance order.
+- Show the document type in search and fetch responses when SAP supplies it.
+  The optional `documentType` field uses the same labels over stdio and HTTP.
+
 ## [0.5.3] — 2026-12-14
 
 ### Fixed

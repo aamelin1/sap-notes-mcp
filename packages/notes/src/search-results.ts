@@ -1,6 +1,14 @@
 import type { SapNoteResult, SapNoteSearchResponse } from './sap-notes-api.js';
 import type { NoteSearchOutput } from './schemas/sap-notes.js';
 
+export const DOCUMENT_TYPES = ['SAP Note', 'SAP Knowledge Base Article'] as const;
+export type DocumentType = typeof DOCUMENT_TYPES[number];
+
+export function documentType(value: unknown): DocumentType | undefined {
+  const name = text(value);
+  return DOCUMENT_TYPES.find(type => type === name);
+}
+
 type Row = Record<string, unknown>;
 
 function record(value: unknown): value is Row {
@@ -60,7 +68,10 @@ export function directResult(requested: string, note: SapNoteResult): SapNoteRes
   }
   // Never emit full note contents in a search result.
   const { title, summary, component, releaseDate, language } = note;
-  return { ...verified, title, summary, component, releaseDate, language };
+  return {
+    ...verified, title, summary, component, releaseDate, language,
+    ...(note.documentType && { documentType: note.documentType })
+  };
 }
 
 function parseHit(item: unknown): SapNoteResult | undefined {
@@ -72,6 +83,7 @@ function parseHit(item: unknown): SapNoteResult | undefined {
     ? new Date(raw.date) : undefined;
   return {
     ...verified,
+    documentType: documentType(raw.documenttype),
     title: text(item.title) ?? 'Unknown Title',
     summary: text(item.excerpt) ?? text(raw.mh_description) ?? 'No summary available',
     language: text(raw.language) ?? text(raw.syslanguage) ?? 'EN',
@@ -112,7 +124,7 @@ export function formatSearch(response: SapNoteSearchResponse) {
     lines.push(`Skipped ${output.skippedResults} result(s) on this page with missing or conflicting SAP Note IDs.`);
   }
   for (const note of output.results) {
-    lines.push('', `**SAP Note ${note.id}**`, `Title: ${note.title}`, `Summary: ${note.summary}`,
+    lines.push('', `**${note.documentType ?? 'SAP document'} ${note.id}**`, `Title: ${note.title}`, `Summary: ${note.summary}`,
       `Component: ${note.component ?? 'Not specified'}`, `Release Date: ${note.releaseDate}`,
       `Language: ${note.language}`, `URL: ${note.url}`);
   }

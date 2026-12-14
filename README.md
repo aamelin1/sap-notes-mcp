@@ -27,8 +27,8 @@ If your S-user has MFA, the first login opens a visible browser window — compl
 
 | Tool | What it does |
 |------|--------------|
-| `sap_note_search` | Search SAP Notes by keywords, error text, component, or note number |
-| `sap_note_fetch` | Retrieve a note's full content and metadata by ID; `includeCorrections=true` adds detailed ABAP correction instructions (affected objects, prerequisites) |
+| `sap_note_search` | Search SAP Notes and KBAs together by keyword, error text, component, or number |
+| `sap_note_fetch` | Read a Note or KBA by ID. `includeCorrections=true` adds detailed ABAP correction instructions (affected objects, prerequisites) |
 
 ## Configuration
 

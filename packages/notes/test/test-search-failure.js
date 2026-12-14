@@ -133,11 +133,39 @@ test('a direct lookup cannot silently substitute a different note', async () => 
   await assert.rejects(client.searchNotes(note.id, ''), /Search temporarily unavailable/);
 });
 
+const kba = { raw: {
+  mh_id: '3443031', documenttype: 'SAP Knowledge Base Article',
+  mh_alt_url: 'https://me.sap.com/notes/3443031/E'
+} };
+
+test('one Coveo request selects Notes and KBAs and preserves the SAP ranking', async (t) => {
+  const client = failingClient();
+  client.getCoveoToken = async () => 'test-token';
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return Response.json({ results: [kba, hit], totalCount: 152 });
+  });
+  const result = await client.searchNotes('MIRO MAA lines', '');
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].facets.find(f => f.field === 'documenttype').currentValues, [
+    { value: 'SAP Note', state: 'selected' },
+    { value: 'SAP Knowledge Base Article', state: 'selected' }
+  ]);
+  assert.equal(result.totalResults, 152);
+  assert.deepEqual(result.results.map(n => [n.id, n.documentType]), [
+    ['3443031', 'SAP Knowledge Base Article'], ['587202', 'SAP Note']
+  ]);
+});
+
+test('direct fallback preserves a known KBA type without exposing full content', async () => {
+  const client = failingClient();
+  const result = { ...note, documentType: 'SAP Knowledge Base Article' };
+  client.getNote = async () => ({ ...result, content: 'full document' });
+  assert.deepEqual((await client.searchNotes(note.id, '')).results, [result]);
+});
+
 test('KBA metadata and note metadata use the same validated link format', async (t) => {
-  const kba = { raw: {
-    mh_id: '3443031', documenttype: 'SAP Knowledge Base Article',
-    mh_alt_url: 'https://me.sap.com/notes/3443031/E'
-  } };
   const page = await searchClient(t, { results: [kba, hit] }).searchNotes('test', '');
   assert.deepEqual(page.results.map(n => n.id), ['3443031', '587202']);
   assert.equal(page.skippedResults, undefined);
@@ -184,6 +212,20 @@ for (const mode of ['stdio', 'http']) {
     assert.match(page.content[0].text, /matches: 100.*Returned: 1/);
     assert.match(page.content[0].text, /Skipped 1/);
     assert.doesNotMatch(page.content[0].text, /20261014|notes\/unknown/);
+    body = { results: [kba, hit, { raw: { mh_id: '1234567' } }] };
+    const mixed = await search();
+    assert.deepEqual(mixed.structuredContent.results.map(n => n.documentType),
+      ['SAP Knowledge Base Article', 'SAP Note', undefined]);
+    assert.match(mixed.content[0].text, /SAP Knowledge Base Article 3443031/);
+    assert.match(mixed.content[0].text, /SAP Note 587202/);
+    assert.match(mixed.content[0].text, /SAP document 1234567/);
+    app.sapNotesClient.getNote = async () => ({
+      ...note, id: '3443031', url: kba.raw.mh_alt_url,
+      documentType: kba.raw.documenttype, content: 'Test content'
+    });
+    const fetched = await client.callTool({ name: 'sap_note_fetch', arguments: { id: '3443031' } });
+    assert.equal(fetched.structuredContent.documentType, kba.raw.documenttype);
+    assert.match(fetched.content[0].text, /SAP Knowledge Base Article 3443031/);
     body = { totalCount: 0, results: [] };
     const empty = await search();
     assert.deepEqual(empty.structuredContent.results, []);

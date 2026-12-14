@@ -189,7 +189,7 @@ class SapNoteMcpServer {
     this.mcpServer.registerTool(
       'sap_note_search',
       {
-        title: 'Search SAP Notes',
+        title: 'Search SAP Notes and KBAs',
         description: SAP_NOTE_SEARCH_DESCRIPTION,
         inputSchema: NoteSearchInputSchema,
         outputSchema: NoteSearchOutputSchema
@@ -221,7 +221,7 @@ class SapNoteMcpServer {
     this.mcpServer.registerTool(
       'sap_note_fetch',
       {
-        title: 'Fetch SAP Note',
+        title: 'Fetch SAP Note or KBA',
         description: SAP_NOTE_GET_DESCRIPTION,
         inputSchema: NoteGetInputSchema,
         outputSchema: NoteGetOutputSchema
@@ -238,7 +238,7 @@ class SapNoteMcpServer {
             return {
               content: [{
                 type: 'text',
-                text: `SAP Note ${id} not found or not accessible.`
+                text: `SAP Note or KBA ${id} not found or not accessible.`
               }],
               isError: true
             };
@@ -264,6 +264,7 @@ class SapNoteMcpServer {
           // Structure the output — use plain text instead of raw HTML
           const output: Record<string, any> = {
             id: noteDetail.id,
+            ...(noteDetail.documentType && { documentType: noteDetail.documentType }),
             title: noteDetail.title,
             summary: noteDetail.summary,
             component: noteDetail.component || null,
@@ -293,7 +294,7 @@ class SapNoteMcpServer {
           if (noteDetail.downloadUrl) output.downloadUrl = noteDetail.downloadUrl;
 
           // Format display text
-          let resultText = `**SAP Note ${output.id} - ${output.title}**\n\n`;
+          let resultText = `**${output.documentType ?? 'SAP document'} ${output.id} - ${output.title}**\n\n`;
           resultText += `Component: ${output.componentText || output.component || 'Not specified'} | `;
           resultText += `Priority: ${output.priority || 'Not specified'} | `;
           resultText += `Category: ${output.category || 'Not specified'} | `;
